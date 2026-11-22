@@ -1,0 +1,75 @@
+from typing import List, Optional, Dict, Any, Literal
+from pydantic import BaseModel, Field
+from app.schemas.tree import KnowledgeNode, KnowledgeEdge
+
+QuizType = Literal["VISUAL_TREE", "MINI_MCQ"]
+
+class QuizStartRequest(BaseModel):
+    tree_id: str = Field(..., description="معرف الشجرة الفقهية")
+    difficulty: Optional[str] = "standard"
+
+class VisualQuizStartResponse(BaseModel):
+    quiz_session_id: str
+    tree_id: str
+    quiz_type: QuizType = "VISUAL_TREE"
+    total_questions: int
+    nodes: List[KnowledgeNode]
+    edges: List[KnowledgeEdge]
+
+class VerifyAnswerRequest(BaseModel):
+    quiz_session_id: str
+    masked_node_id: str
+    user_answer: str = Field(..., min_length=1, max_length=300)
+
+class SourceAttribution(BaseModel):
+    book_name: Optional[str] = None
+    volume: Optional[int] = None
+    page_number: Optional[int] = None
+    evidence_text: Optional[str] = None
+
+class VerifyAnswerResponse(BaseModel):
+    is_correct: bool
+    submitted_answer: str
+    correct_answer: str
+    explanation: str
+    source_attribution: Optional[SourceAttribution] = None
+    mistake_logged: bool = False
+    session_completed: bool = False
+    current_score: int = 0
+    total_questions: int = 0
+
+class MiniQuizOption(BaseModel):
+    option_id: str
+    text: str
+
+class MiniQuizQuestion(BaseModel):
+    question_id: str
+    question_text: str
+    options: List[MiniQuizOption]
+
+class MiniQuizResponse(BaseModel):
+    quiz_session_id: str
+    tree_id: str
+    questions: List[MiniQuizQuestion]
+
+class UserAnswerItem(BaseModel):
+    question_id: str
+    selected_option_id: str
+
+class SubmitMiniQuizRequest(BaseModel):
+    quiz_session_id: str
+    answers: List[UserAnswerItem]
+
+class QuestionResult(BaseModel):
+    question_id: str
+    is_correct: bool
+    selected_option_id: str
+    correct_option_id: str
+    explanation: str
+    reference: Optional[SourceAttribution] = None
+
+class SubmitMiniQuizResponse(BaseModel):
+    score: int
+    total: int
+    percentage: float
+    results: List[QuestionResult]
