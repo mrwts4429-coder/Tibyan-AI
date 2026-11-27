@@ -23,6 +23,7 @@ export interface VerifyAnswerResponse {
   correct_answer: string;
   explanation: string;
   source_attribution?: SourceAttribution | null;
+  source_verified?: boolean;
   mistake_logged: boolean;
   session_completed: boolean;
   current_score: number;
@@ -45,6 +46,7 @@ export interface MiniQuizResponse {
   quiz_session_id: string;
   tree_id: string;
   questions: MiniQuizQuestion[];
+  content_status?: 'DEMO_DATA' | 'VERIFIED_CORPUS';
 }
 
 export interface QuestionResult {
@@ -55,6 +57,7 @@ export interface QuestionResult {
   explanation: string;
   explanation_source?: 'STATIC' | 'AI';
   reference?: SourceAttribution | null;
+  source_verified?: boolean;
 }
 
 export interface SubmitMiniQuizResponse {

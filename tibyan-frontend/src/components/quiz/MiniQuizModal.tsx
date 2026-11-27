@@ -47,6 +47,7 @@ export const MiniQuizModal: React.FC<MiniQuizModalProps> = ({ isOpen, onClose })
 
         {/* Questions Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+{miniQuizData.content_status !== 'VERIFIED_CORPUS' && (<div className="p-3 rounded-lg border border-amber-500/40 bg-amber-950/20 text-[11px] text-amber-300 leading-relaxed">{'\u0645\u062d\u062a\u0648\u0649 \u062a\u062c\u0631\u064a\u0628\u064a \u063a\u064a\u0631 \u0645\u0648\u062b\u0651\u0642: \u0647\u0630\u0647 \u0627\u0644\u0623\u0633\u0626\u0644\u0629 \u0646\u0645\u0627\u0630\u062c \u062a\u0648\u0636\u064a\u062d\u064a\u0629 \u0648\u0644\u064a\u0633\u062a \u0645\u0623\u062e\u0648\u0630\u0629 \u0645\u0646 \u0645\u0635\u062f\u0631 \u0645\u0648\u062b\u0651\u0642.'}</div>)}
           {miniQuizResults ? (
             /* Results View */
             <div className="space-y-6">

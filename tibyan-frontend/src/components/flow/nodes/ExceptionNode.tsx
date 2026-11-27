@@ -25,7 +25,7 @@ export const ExceptionNode: React.FC<{ data: KnowledgeNodeData }> = ({ data }) =
         {data.label}
       </p>
 
-      {data.book_name && (
+      {data.source_status === 'VERIFIED_CORPUS' && data.book_name && (
         <div className="mt-2 text-[10px] text-slate-400 border-t border-slate-800/80 pt-1 flex items-center justify-between">
           <span className="truncate max-w-[170px]">{data.book_name}</span>
           {data.page_number && <span className="text-amber-400 font-mono">ص {data.page_number}</span>}

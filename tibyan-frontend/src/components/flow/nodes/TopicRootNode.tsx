@@ -24,7 +24,7 @@ export const TopicRootNode: React.FC<{ data: KnowledgeNodeData }> = ({ data }) =
         {data.label}
       </h3>
 
-      {data.book_name && (
+      {data.source_status === 'VERIFIED_CORPUS' && data.book_name && (
         <div className="mt-2 text-[11px] text-slate-400 border-t border-tibyan-navyBorder pt-1.5 flex items-center justify-between">
           <span className="truncate max-w-[170px]">{data.book_name}</span>
           {data.page_number && <span className="text-tibyan-goldLight font-mono">ص {data.page_number}</span>}

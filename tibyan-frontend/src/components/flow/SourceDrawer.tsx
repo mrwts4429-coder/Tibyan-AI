@@ -75,7 +75,7 @@ export const SourceDrawer: React.FC<SourceDrawerProps> = ({ node, isOpen, onClos
         )}
 
         {/* Book Attribution Metadata */}
-        {node.book_name && (
+        {node.source_status === 'VERIFIED_CORPUS' && node.book_name && (
           <div className="bg-slate-900/60 rounded-xl p-4 border border-tibyan-navyBorder space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
               <Bookmark className="w-4 h-4 text-tibyan-gold" />
