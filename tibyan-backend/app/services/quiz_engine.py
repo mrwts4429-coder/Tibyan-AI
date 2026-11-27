@@ -73,9 +73,11 @@ class QuizEngine:
             if is_target:
                 masked_id = f"mask_{uuid.uuid4().hex[:6]}"
                 secret_answer = node_dict.get("label", "")
-                secret_evidence = node_dict.get("evidence")
-                secret_book = node_dict.get("book_name")
-                secret_page = node_dict.get("page_number")
+                # Attribution is kept only for verified sources; unverified nodes never show a book or page.
+                is_verified = node_dict.get("source_status") == "VERIFIED_CORPUS"
+                secret_evidence = node_dict.get("evidence") if is_verified else None
+                secret_book = node_dict.get("book_name") if is_verified else None
+                secret_page = node_dict.get("page_number") if is_verified else None
 
                 masked_map[masked_id] = {
                     "target_node_id": node_dict.get("id"),
@@ -307,17 +309,24 @@ class QuizEngine:
             except Exception as e:
                 logger.warning(f"Could not update student progress (user={user_id}): {e}")
 
+        # No invented source: a book and page are shown only when the node really carries them.
+        book = secret_q.get("secret_book_name")
+        page = secret_q.get("secret_page_number")
+        attribution = None
+        if book and page:
+            attribution = SourceAttribution(
+                book_name=book,
+                page_number=page,
+                evidence_text=secret_q.get("secret_evidence"),
+            )
+
         return VerifyAnswerResponse(
             is_correct=is_correct,
             submitted_answer=user_answer,
             correct_answer=expected,
             explanation=f"الصواب وفق المذهب: {expected}.",
-            source_attribution=SourceAttribution(
-                book_name=secret_q.get("secret_book_name") or "الروض المربع بشرح زاد المستقنع",
-                volume=1,
-                page_number=secret_q.get("secret_page_number") or 128,
-                evidence_text=secret_q.get("secret_evidence") or "دليل المسألة المعتمد في المذهب."
-            ),
+            source_attribution=attribution,
+            source_verified=attribution is not None,
             mistake_logged=mistake_logged,
             session_completed=session_completed,
             current_score=current_score,
@@ -373,8 +382,8 @@ class QuizEngine:
 
         # Answer keys live in memory only
         _LOCAL_SECRETS_STORE[session_id] = {
-            "q1": {"correct": "opt_a", "explanation": "الشرط ما يلزم من عدمه العدم ولا يلزم من وجوده وجود، فبفواته يبطل العمل.", "book": "الروض المربع", "page": 128, "options": option_texts["q1"], "question": question_texts["q1"]},
-            "q2": {"correct": "opt_a", "explanation": "النية والتمييز والقصد ركن أساسي لا يسقط بحال لقوله ﷺ: إنما الأعمال بالنيات.", "book": "الروض المربع", "page": 135, "options": option_texts["q2"], "question": question_texts["q2"]}
+            "q1": {"correct": "opt_a", "explanation": "الشرط ما يلزم من عدمه العدم ولا يلزم من وجوده وجود، فبفواته يبطل العمل.", "options": option_texts["q1"], "question": question_texts["q1"]},
+            "q2": {"correct": "opt_a", "explanation": "النية والتمييز والقصد ركن أساسي لا يسقط بحال لقوله ﷺ: إنما الأعمال بالنيات.", "options": option_texts["q2"], "question": question_texts["q2"]}
         }
         _LOCAL_QUIZ_STORE[session_id] = {
             "user_id": user_id,
@@ -388,6 +397,7 @@ class QuizEngine:
 
         return MiniQuizResponse(
             quiz_session_id=session_id,
+            content_status="DEMO_DATA",  # static sample questions, not tied to a verified source
             tree_id=tree_id,
             questions=questions
         )
@@ -448,12 +458,8 @@ class QuizEngine:
                 correct_option_id=correct_opt,
                 explanation=explanation,
                 explanation_source=expl_source,
-                reference=SourceAttribution(
-                    book_name=q_sec.get("book", "الروض المربع"),
-                    volume=1,
-                    page_number=q_sec.get("page", 128),
-                    evidence_text=q_sec["explanation"]
-                )
+                reference=None,  # static demo question: no verified source to cite
+                source_verified=False
             ))
 
         total = len(results) or 1

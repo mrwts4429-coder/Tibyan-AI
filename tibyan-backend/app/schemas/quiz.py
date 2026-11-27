@@ -33,6 +33,7 @@ class VerifyAnswerResponse(BaseModel):
     correct_answer: str
     explanation: str
     source_attribution: Optional[SourceAttribution] = None
+    source_verified: bool = False
     mistake_logged: bool = False
     session_completed: bool = False
     current_score: int = 0
@@ -51,6 +52,7 @@ class MiniQuizQuestion(BaseModel):
 class MiniQuizResponse(BaseModel):
     quiz_session_id: str
     tree_id: str
+    content_status: Literal["DEMO_DATA", "VERIFIED_CORPUS"] = "DEMO_DATA"
     questions: List[MiniQuizQuestion]
 
 class UserAnswerItem(BaseModel):
@@ -69,6 +71,7 @@ class QuestionResult(BaseModel):
     explanation: str
     explanation_source: Literal["STATIC", "AI"] = "STATIC"
     reference: Optional[SourceAttribution] = None
+    source_verified: bool = False
 
 class SubmitMiniQuizResponse(BaseModel):
     score: int
