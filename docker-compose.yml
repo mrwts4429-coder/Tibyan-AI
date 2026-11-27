@@ -1,0 +1,16 @@
+services:
+  backend:
+    build: ./tibyan-backend
+    env_file: ./tibyan-backend/.env      # copy tibyan-backend/.env.example -> .env first
+    environment:
+      CORS_ORIGINS: http://localhost:8080
+    ports: ["8000:8000"]
+  frontend:
+    build:
+      context: ./tibyan-frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+    ports: ["8080:80"]
+    depends_on: [backend]

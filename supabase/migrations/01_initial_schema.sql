@@ -1,13 +1,16 @@
 -- ==============================================================================
 -- 01_INITIAL_SCHEMA.SQL - TIBYAN AI
 -- Full Database Schema with pgvector (1536 dims), Multi-Madhhab Support & Strict Constraints
+-- Transactional & Fully Idempotent DDL
 -- ==============================================================================
+
+BEGIN;
 
 -- 1. Enable required extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "vector";
 
--- 2. Enumerated types
+-- 2. Enumerated types (Idempotent creation)
 DO $$ BEGIN
     CREATE TYPE madhhab_enum AS ENUM ('hanbali', 'shafii', 'hanafi', 'maliki');
 EXCEPTION
@@ -100,7 +103,8 @@ CREATE TABLE IF NOT EXISTS public.quiz_sessions (
     total_questions INTEGER NOT NULL CHECK (total_questions > 0),
     score INTEGER NOT NULL DEFAULT 0 CHECK (score >= 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    expires_at TIMESTAMPTZ NOT NULL
+    expires_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT uq_quiz_session_user UNIQUE (id, user_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_quiz_sessions_user ON public.quiz_sessions(user_id);
@@ -124,16 +128,20 @@ CREATE TABLE IF NOT EXISTS public.quiz_session_questions (
 
 CREATE INDEX IF NOT EXISTS idx_session_questions_lookup ON public.quiz_session_questions(session_id, masked_node_id);
 
--- 9. Quiz Attempts (Anti-Replay Protection)
+-- 9. Quiz Attempts (Anti-Replay Protection & Cross-Session Integrity)
 CREATE TABLE IF NOT EXISTS public.quiz_attempts (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    session_id UUID NOT NULL REFERENCES public.quiz_sessions(id) ON DELETE CASCADE,
-    user_id UUID NOT NULL REFERENCES public.student_profiles(id) ON DELETE CASCADE,
+    session_id UUID NOT NULL,
+    user_id UUID NOT NULL,
     masked_node_id TEXT NOT NULL,
     submitted_answer TEXT NOT NULL,
     is_correct BOOLEAN NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_attempt_per_node UNIQUE (session_id, masked_node_id)
+    CONSTRAINT uq_attempt_per_node UNIQUE (session_id, masked_node_id),
+    CONSTRAINT fk_attempts_session_user FOREIGN KEY (session_id, user_id) 
+        REFERENCES public.quiz_sessions(id, user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_attempts_session_question FOREIGN KEY (session_id, masked_node_id) 
+        REFERENCES public.quiz_session_questions(session_id, masked_node_id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_attempts_session ON public.quiz_attempts(session_id);
@@ -169,3 +177,5 @@ CREATE TABLE IF NOT EXISTS public.student_progress (
     streak_days INTEGER NOT NULL DEFAULT 1 CHECK (streak_days >= 0),
     last_active_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+COMMIT;

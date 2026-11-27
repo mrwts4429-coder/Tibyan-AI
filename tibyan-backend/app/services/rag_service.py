@@ -1,5 +1,8 @@
 import logging
-from typing import List, Dict, Any, Optional
+from typing import List, Optional
+
+from fastapi import HTTPException, status
+
 from app.core.config import settings
 from app.core.database import get_supabase_admin
 from app.services.embedding_service import embedding_service
@@ -8,7 +11,8 @@ from app.schemas.rag import CorpusChunkItem, CorpusSearchResponse
 logger = logging.getLogger(__name__)
 
 # Sample demonstration corpus for Hanbali school (Al-Rawd Al-Murbi - Unverified Demo Data)
-# Kept strictly as DEMO_DATA until independent physical page auditing
+# Kept strictly as DEMO_DATA until independent physical page auditing.
+# Used in development ONLY.
 HANBALI_CORE_CHUNKS = [
     {
         "id": "chunk_salat_shurut",
@@ -72,6 +76,7 @@ HANBALI_CORE_CHUNKS = [
     }
 ]
 
+
 class RAGService:
     def __init__(self):
         self.default_threshold = settings.RAG_SIMILARITY_THRESHOLD
@@ -86,67 +91,25 @@ class RAGService:
     ) -> CorpusSearchResponse:
         k = top_k or self.top_k
         min_sim = threshold if threshold is not None else self.default_threshold
-
-        query_vector = embedding_service.embed_text(query, task_type="RETRIEVAL_QUERY")
+        is_dev = settings.ENVIRONMENT == "development"
         results: List[CorpusChunkItem] = []
 
-        # 1. Try querying Supabase pgvector RPC if available
-        db = get_supabase_admin()
-        try:
-            rpc_res = db.rpc(
-                "match_reference_chunks",
-                {
-                    "query_embedding": query_vector,
-                    "match_threshold": min_sim,
-                    "match_count": k,
-                    "filter_madhhab": madhhab
-                }
-            ).execute()
-            if rpc_res.data:
-                for row in rpc_res.data:
-                    results.append(CorpusChunkItem(
-                        id=row["id"],
-                        document_id=row.get("document_id", ""),
-                        document_title=row.get("document_title", "الروض المربع"),
-                        author=row.get("author", "البهوتي"),
-                        madhhab=row.get("madhhab", madhhab),
-                        chapter=row.get("chapter", ""),
-                        section=row.get("section"),
-                        volume=row.get("volume", 1),
-                        page_number=row.get("page_number", 1),
-                        content=row.get("content", ""),
-                        similarity=round(row.get("similarity", 0.0), 4),
-                        source_status=row.get("source_status", "DEMO_DATA")
-                    ))
-        except Exception as e:
-            logger.debug(f"Supabase pgvector RPC search not available or failed: {e}. Falling back to internal corpus matcher.")
+        if query and query.strip():
+            # 1. Semantic search in Supabase (VERIFIED_CORPUS only)
+            try:
+                results = self._search_database(query, madhhab, k, min_sim)
+            except Exception as e:
+                logger.error(f"RAG database search failed: {e}")
+                if not is_dev:
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="خدمة البحث في المصادر غير متاحة حالياً"
+                    )
 
-        # 2. Local semantic matching on curated authentic corpus
-        if not results:
-            for item in HANBALI_CORE_CHUNKS:
-                if item["madhhab"] == madhhab or madhhab == "hanbali":
-                    # Simple token & keyword overlap similarity score for fallback
-                    item_words = set(item["content"].split() + item["chapter"].split())
-                    query_words = set(query.split())
-                    overlap = len(item_words.intersection(query_words))
-                    # Calculate normalized score
-                    score = min(0.95, 0.65 + (overlap * 0.08)) if overlap > 0 else 0.40
-
-                    if score >= min_sim:
-                        results.append(CorpusChunkItem(
-                            id=item["id"],
-                            document_id="doc_hanbali_1",
-                            document_title=item["document_title"],
-                            author=item["author"],
-                            madhhab=item["madhhab"],
-                            chapter=item["chapter"],
-                            section=item.get("section"),
-                            volume=item["volume"],
-                            page_number=item["page_number"],
-                            content=item["content"],
-                            similarity=round(score, 4),
-                            source_status=item["source_status"]
-                        ))
+            # 2. Demo corpus: development only
+            if not results and is_dev:
+                logger.warning("DEV ONLY: using the DEMO_DATA fallback corpus.")
+                results = self._search_demo_corpus(query, madhhab, min_sim)
 
         results.sort(key=lambda x: x.similarity, reverse=True)
         results = results[:k]
@@ -159,5 +122,57 @@ class RAGService:
             results=results,
             has_verified_evidence=has_verified
         )
+
+    def _search_database(self, query: str, madhhab: str, k: int, min_sim: float) -> List[CorpusChunkItem]:
+        query_vector = embedding_service.embed_text(query, task_type="RETRIEVAL_QUERY")
+        rpc_res = get_supabase_admin().rpc(
+            "match_reference_chunks",
+            {
+                "query_embedding": query_vector,
+                "match_threshold": min_sim,
+                "match_count": k,
+                "filter_madhhab": madhhab
+            }
+        ).execute()
+
+        # No invented defaults: the book title, author and page come from the database.
+        return [
+            CorpusChunkItem(
+                id=row["id"],
+                document_id=row["document_id"],
+                document_title=row["document_title"],
+                author=row["author"],
+                madhhab=row["madhhab"],
+                chapter=row["chapter"],
+                section=row.get("section"),
+                volume=row["volume"],
+                page_number=row["page_number"],
+                content=row["content"],
+                similarity=round(row["similarity"], 4),
+                source_status=row["source_status"]
+            )
+            for row in (rpc_res.data or [])
+        ]
+
+    def _search_demo_corpus(self, query: str, madhhab: str, min_sim: float) -> List[CorpusChunkItem]:
+        """Simple keyword overlap over the demo chunks (not real semantic search)."""
+        results: List[CorpusChunkItem] = []
+        query_words = set(query.split())
+
+        for item in HANBALI_CORE_CHUNKS:
+            if item["madhhab"] != madhhab:
+                continue
+            item_words = set(item["content"].split() + item["chapter"].split())
+            overlap = len(item_words.intersection(query_words))
+            score = min(0.95, 0.65 + (overlap * 0.08)) if overlap > 0 else 0.40
+
+            if score >= min_sim:
+                results.append(CorpusChunkItem(
+                    document_id="doc_hanbali_1",
+                    similarity=round(score, 4),
+                    **item
+                ))
+        return results
+
 
 rag_service = RAGService()

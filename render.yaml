@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: tibyan-backend
+    runtime: docker
+    rootDir: tibyan-backend
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "False"
+      - key: CORS_ORIGINS
+        sync: false   # set to your Vercel URL in the Render dashboard
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false

@@ -1,6 +1,6 @@
 export type MadhhabType = 'hanbali' | 'shafii' | 'hanafi' | 'maliki';
 export type SourceStatusType = 'VERIFIED_CORPUS' | 'DEMO_DATA' | 'SOURCE_UNAVAILABLE';
-export type NodeType = 'topic_root' | 'condition' | 'pillar' | 'ruling' | 'prohibition' | 'masked_quiz_node';
+export type NodeType = 'topic_root' | 'condition' | 'pillar' | 'ruling' | 'prohibition' | 'exception' | 'masked_quiz_node';
 
 export interface NodePosition {
   x: number;

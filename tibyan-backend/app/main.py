@@ -20,16 +20,16 @@ app = FastAPI(
 )
 
 # CORS Middleware
-origins = settings.cors_origins_list
-if "*" not in origins and "http://localhost:5173" not in origins:
-    origins.append("http://localhost:5173")
+origins = [o for o in settings.cors_origins_list if o != "*"]  # wildcard is never allowed
+if settings.ENVIRONMENT == "development" and "http://localhost:5173" not in origins:
+    origins.append("http://localhost:5173")  # Vite dev server, development only
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,  # auth is a Bearer header, not cookies
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 # Include API v1 Router

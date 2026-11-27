@@ -1,7 +1,10 @@
 -- ==============================================================================
 -- 03_SEED_DATA.SQL - TIBYAN AI
 -- Initial Authentic Hanbali Corpus Seed (Al-Rawd Al-Murbi - Dar Al-Watan)
+-- Transactional & Fully Idempotent Seed
 -- ==============================================================================
+
+BEGIN;
 
 -- 1. Insert Core Reference Document
 INSERT INTO public.reference_documents (
@@ -47,3 +50,5 @@ INSERT INTO public.reference_documents (
     1992,
     'DEMO_DATA'
 ) ON CONFLICT (id) DO NOTHING;
+
+COMMIT;

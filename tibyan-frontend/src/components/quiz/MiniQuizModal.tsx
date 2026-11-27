@@ -73,6 +73,9 @@ export const MiniQuizModal: React.FC<MiniQuizModalProps> = ({ isOpen, onClose })
                     <span>السؤال {idx + 1}</span>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed mb-2">{res.explanation}</p>
+                  {res.explanation_source === 'AI' && (
+                    <p className="text-[10px] text-slate-500 mb-2">صياغة مساعدة بالذكاء الاصطناعي لتفسير معتمد، وليست فتوى.</p>
+                  )}
                   {res.reference?.book_name && (
                     <div className="flex items-center gap-2 text-[11px] text-tibyan-goldLight border-t border-slate-800/80 pt-1.5">
                       <BookOpen className="w-3.5 h-3.5" />

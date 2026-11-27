@@ -1,24 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Search, Sparkles, EyeOff, Award, RefreshCw, Loader2, BookOpen } from 'lucide-react';
 import { KnowledgeFlow } from '../components/flow/KnowledgeFlow';
 import { VisualQuizBar } from '../components/quiz/VisualQuizBar';
 import { MiniQuizModal } from '../components/quiz/MiniQuizModal';
 import { useTreeStore } from '../store/useTreeStore';
 import { useQuizStore } from '../store/useQuizStore';
+import { ErrorBanner } from '../components/common/ErrorBanner';
 
 export const TreeViewPage: React.FC = () => {
-  const { currentTree, selectedMadhhab, generateTree, loading } = useTreeStore();
-  const { isQuizMode, startVisualQuiz, fetchMiniQuiz, exitQuizMode } = useQuizStore();
+  const { currentTree, selectedMadhhab, generateTree, loading, error: treeError } = useTreeStore();
+  const { isQuizMode, startVisualQuiz, fetchMiniQuiz, exitQuizMode, error: quizError } = useQuizStore();
   
   const [topicQuery, setTopicQuery] = useState(currentTree?.topic || 'شروط الصلاة وأركانها');
   const [isMiniQuizOpen, setIsMiniQuizOpen] = useState(false);
-
-  useEffect(() => {
-    // If no tree loaded, generate initial authentic tree
-    if (!currentTree) {
-      generateTree('شروط الصلاة وأركانها', selectedMadhhab);
-    }
-  }, [currentTree, generateTree, selectedMadhhab]);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,11 +91,19 @@ export const TreeViewPage: React.FC = () => {
         </div>
       </div>
 
+      <ErrorBanner message={treeError || quizError} />
+
       {/* Visual Quiz Active Bar */}
       <VisualQuizBar />
 
       {/* Interactive Flow Canvas */}
-      <KnowledgeFlow />
+      {currentTree ? (
+        <KnowledgeFlow />
+      ) : (
+        <div className="text-center text-sm text-slate-400 bg-tibyan-navyCard border border-tibyan-navyBorder rounded-2xl py-24">
+          اكتب مسألة فقهية في الأعلى واضغط «تحديث الشجرة» لتوليد الشجرة.
+        </div>
+      )}
 
       {/* Mini Quiz Modal */}
       <MiniQuizModal

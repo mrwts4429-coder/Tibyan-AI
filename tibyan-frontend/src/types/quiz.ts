@@ -27,6 +27,7 @@ export interface VerifyAnswerResponse {
   session_completed: boolean;
   current_score: number;
   total_questions: number;
+  match_method?: 'NORMALIZED' | 'SEMANTIC';
 }
 
 export interface MiniQuizOption {
@@ -52,6 +53,7 @@ export interface QuestionResult {
   selected_option_id: string;
   correct_option_id: string;
   explanation: string;
+  explanation_source?: 'STATIC' | 'AI';
   reference?: SourceAttribution | null;
 }
 

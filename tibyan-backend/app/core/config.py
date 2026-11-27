@@ -3,7 +3,7 @@ from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = "production"
     PORT: int = 8000
     DEBUG: bool = True
 
@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     RAG_TOP_K: int = 5
     EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIMENSIONS: int = 1536
+
+    # Semantic answer check (off until calibrated on real answers)
+    SEMANTIC_MATCH_ENABLED: bool = False
+    SEMANTIC_MATCH_THRESHOLD: float = 0.90
 
     # Security & CORS
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"

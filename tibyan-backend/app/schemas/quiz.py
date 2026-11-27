@@ -37,6 +37,7 @@ class VerifyAnswerResponse(BaseModel):
     session_completed: bool = False
     current_score: int = 0
     total_questions: int = 0
+    match_method: Optional[Literal["NORMALIZED", "SEMANTIC"]] = "NORMALIZED"
 
 class MiniQuizOption(BaseModel):
     option_id: str
@@ -66,6 +67,7 @@ class QuestionResult(BaseModel):
     selected_option_id: str
     correct_option_id: str
     explanation: str
+    explanation_source: Literal["STATIC", "AI"] = "STATIC"
     reference: Optional[SourceAttribution] = None
 
 class SubmitMiniQuizResponse(BaseModel):

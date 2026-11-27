@@ -2,6 +2,7 @@ import logging
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from app.core.database import get_supabase_admin
+from app.core.security import get_current_user_id
 from app.schemas.rag import CorpusSearchRequest, CorpusSearchResponse, CorpusChunkItem
 from app.services.rag_service import rag_service, HANBALI_CORE_CHUNKS
 
@@ -9,7 +10,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/rag", tags=["RAG & Knowledge Corpus"])
 
 @router.post("/search", response_model=CorpusSearchResponse)
-async def search_corpus(request: CorpusSearchRequest):
+async def search_corpus(
+    request: CorpusSearchRequest,
+    current_user_id: str = Depends(get_current_user_id)
+):
     """
     Search Fiqh corpus chunks using 1536-dimensional vector similarity.
     Distinguishes VERIFIED_CORPUS from DEMO_DATA.
@@ -22,7 +26,7 @@ async def search_corpus(request: CorpusSearchRequest):
     )
 
 @router.get("/documents")
-async def get_reference_documents():
+async def get_reference_documents(current_user_id: str = Depends(get_current_user_id)):
     """List authenticated and demonstration reference documents."""
     db = get_supabase_admin()
     try:

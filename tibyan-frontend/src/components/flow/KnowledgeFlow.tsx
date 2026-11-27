@@ -16,6 +16,7 @@ import { ConditionNode } from './nodes/ConditionNode';
 import { PillarNode } from './nodes/PillarNode';
 import { RulingNode } from './nodes/RulingNode';
 import { ProhibitionNode } from './nodes/ProhibitionNode';
+import { ExceptionNode } from './nodes/ExceptionNode';
 import { MaskedQuizNode } from './nodes/MaskedQuizNode';
 import { SourceDrawer } from './SourceDrawer';
 import { getLayoutedElements } from './layout';
@@ -34,6 +35,7 @@ export const KnowledgeFlow: React.FC = () => {
     pillar: PillarNode,
     ruling: RulingNode,
     prohibition: ProhibitionNode,
+    exception: ExceptionNode,
     masked_quiz_node: MaskedQuizNode,
   }), []);
 
@@ -98,9 +100,10 @@ export const KnowledgeFlow: React.FC = () => {
         <Controls className="!bg-tibyan-navyCard !border-tibyan-navyBorder !text-white fill-white shadow-xl" />
         <MiniMap
           nodeColor={(n) => {
-            if (n.type === 'condition') return '#10B981';
-            if (n.type === 'pillar') return '#059669';
-            if (n.type === 'prohibition') return '#EF4444';
+            if (n.type === 'pillar') return '#10B981';      // أركان: أخضر
+            if (n.type === 'condition') return '#38BDF8';   // شروط: أزرق
+            if (n.type === 'prohibition') return '#EF4444'; // موانع: أحمر
+            if (n.type === 'exception') return '#F59E0B';   // استثناءات: أصفر/كهرماني
             return '#D4AF37';
           }}
           className="!bg-tibyan-navyCard/90 !border-tibyan-navyBorder rounded-lg"

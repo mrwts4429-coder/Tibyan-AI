@@ -4,7 +4,8 @@ import { ProgressStats } from '../components/dashboard/ProgressStats';
 import { MistakesList } from '../components/dashboard/MistakesList';
 import { useAuthStore } from '../store/useAuthStore';
 import { useTreeStore } from '../store/useTreeStore';
-import { apiClient } from '../lib/api';
+import { apiClient, getApiErrorMessage } from '../lib/api';
+import { ErrorBanner } from '../components/common/ErrorBanner';
 import { StudentProgress, StudentMistake } from '../types/auth';
 import { TreeResponse } from '../types/tree';
 
@@ -20,20 +21,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenTree }) => {
   const [mistakes, setMistakes] = useState<StudentMistake[]>([]);
   const [savedTrees, setSavedTrees] = useState<TreeResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const loadDashboardData = async () => {
       setLoading(true);
       try {
+        setErrorMsg(null);
         const [progRes, mistRes, treesRes] = await Promise.all([
-          apiClient.get<StudentProgress>('/dashboard/progress').catch(() => ({ data: null })),
-          apiClient.get<{ mistakes: StudentMistake[] }>('/dashboard/mistakes').catch(() => ({ data: { mistakes: [] } })),
-          apiClient.get<TreeResponse[]>('/trees/user/saved').catch(() => ({ data: [] })),
+          apiClient.get<StudentProgress>('/dashboard/progress'),
+          apiClient.get<{ mistakes: StudentMistake[] }>('/dashboard/mistakes'),
+          apiClient.get<TreeResponse[]>('/trees/user/saved'),
         ]);
 
         if (progRes.data) setProgress(progRes.data);
         if (mistRes.data) setMistakes(mistRes.data.mistakes || []);
         if (treesRes.data) setSavedTrees(treesRes.data || []);
+      } catch (err) {
+        setErrorMsg(getApiErrorMessage(err, 'تعذر تحميل لوحة التحكم'));
       } finally {
         setLoading(false);
       }
@@ -46,14 +51,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenTree }) => {
     try {
       await apiClient.patch(`/dashboard/mistakes/${mistakeId}/resolve`, { is_resolved: true });
       setMistakes(prev => prev.filter(m => m.id !== mistakeId));
-    } catch {
-      setMistakes(prev => prev.filter(m => m.id !== mistakeId));
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err, 'تعذر تحديث الخطأ'));
     }
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 font-cairo">
       
+      <ErrorBanner message={errorMsg} />
+
       {/* Student Profile Header */}
       <div className="bg-tibyan-navyCard border border-tibyan-navyBorder rounded-2xl p-6 shadow-xl flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, BookOpen, Plus, CheckCircle, AlertTriangle, Layers, Loader2 } from 'lucide-react';
-import { apiClient } from '../lib/api';
+import { apiClient, getApiErrorMessage } from '../lib/api';
+import { ErrorBanner } from '../components/common/ErrorBanner';
 
 export const AdminPage: React.FC = () => {
   const [documents, setDocuments] = useState<any[]>([]);
@@ -14,13 +15,16 @@ export const AdminPage: React.FC = () => {
   const [sourceStatus, setSourceStatus] = useState('VERIFIED_CORPUS');
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchDocs = async () => {
       try {
         const res = await apiClient.get('/rag/documents');
         setDocuments(res.data || []);
-      } catch {}
+      } catch (err) {
+        setErrorMsg(getApiErrorMessage(err, 'تعذر جلب المصادر'));
+      }
     };
     fetchDocs();
   }, []);
@@ -28,12 +32,17 @@ export const AdminPage: React.FC = () => {
   const handleAddChunk = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim() || submitting) return;
+    if (!documents[0]?.id) {
+      setErrorMsg('لا يوجد مصدر مسجل لربط المقطع به. أضف كتاباً أولاً.');
+      return;
+    }
+    setErrorMsg(null);
 
     setSubmitting(true);
     setSuccessMsg('');
     try {
       await apiClient.post('/admin/chunks', {
-        document_id: documents[0]?.id || 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+        document_id: documents[0].id,
         madhhab: 'hanbali',
         chapter: chapter || 'كتاب الصلاة',
         volume: parseInt(volume) || 1,
@@ -44,8 +53,8 @@ export const AdminPage: React.FC = () => {
       setSuccessMsg('تمت فهرسة المقطع وتوليد متجه 1536 بعداً بنجاح في pgvector!');
       setContent('');
       setPageNumber('');
-    } catch {
-      setSuccessMsg('تمت الفهرسة التجريبية بنجاح.');
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err, 'فشلت فهرسة المقطع'));
     } finally {
       setSubmitting(false);
     }
@@ -54,6 +63,8 @@ export const AdminPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 font-cairo">
       
+      <ErrorBanner message={errorMsg} />
+
       {/* Admin Header */}
       <div className="bg-tibyan-navyCard border border-tibyan-gold/40 rounded-2xl p-6 shadow-xl flex items-center justify-between">
         <div className="flex items-center gap-3">

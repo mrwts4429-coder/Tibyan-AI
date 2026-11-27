@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 MadhhabType = Literal["hanbali", "shafii", "hanafi", "maliki"]
 SourceStatusType = Literal["VERIFIED_CORPUS", "DEMO_DATA", "SOURCE_UNAVAILABLE"]
-NodeType = Literal["topic_root", "condition", "pillar", "ruling", "prohibition", "masked_quiz_node"]
+NodeType = Literal["topic_root", "condition", "pillar", "ruling", "prohibition", "exception", "masked_quiz_node"]
 
 class NodePosition(BaseModel):
     x: float = 0.0
@@ -34,6 +34,7 @@ class TreeGenerateRequest(BaseModel):
     topic: str = Field(..., min_length=2, max_length=200, description="المسألة الفقهية المراد تشجيرها")
     madhhab: MadhhabType = Field("hanbali", description="المذهب الفقهي المعتمد")
     detail_level: Optional[str] = Field("intermediate", description="مستوى التفصيل")
+    is_public: Optional[bool] = Field(False, description="إتاحة الشجرة للعموم أو إبقاؤها خاصة بالطالب")
 
 class TreeResponse(BaseModel):
     tree_id: str

@@ -61,18 +61,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       console.warn('Session check fallback:', e);
     }
     
-    // Default demo student user if not authenticated in Supabase
-    set({
-      user: {
-        id: 'demo-student-id',
-        email: 'student@tibyan.ai',
-        display_name: 'طالب علم تجريبي',
-        preferred_madhhab: 'hanbali',
-        is_admin: true,
-      },
-      loading: false,
-      initialized: true
-    });
+    // Not signed in: no fake user. Protected pages show a login gate.
+    set({ user: null, loading: false, initialized: true });
   },
 
   loginWithEmail: async (email, password) => {

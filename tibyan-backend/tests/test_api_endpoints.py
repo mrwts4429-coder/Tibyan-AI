@@ -3,6 +3,7 @@ import httpx
 from unittest.mock import MagicMock, patch
 from app.main import app
 from app.core.security import get_current_user_id
+from tests.fake_db import FakeDB
 
 @pytest.fixture(autouse=True)
 def setup_auth_and_mocks():
@@ -18,11 +19,7 @@ def setup_auth_and_mocks():
          patch("app.services.quiz_engine.get_supabase_admin") as mock_quiz_admin, \
          patch("app.services.rag_service.get_supabase_admin") as mock_rag_admin:
 
-        mock_db = MagicMock()
-        mock_db.table.return_value.insert.return_value.execute.return_value = MagicMock(data=[])
-        mock_db.table.return_value.select.return_value.execute.return_value = MagicMock(data=[])
-        mock_db.table.return_value.update.return_value.execute.return_value = MagicMock(data=[])
-        mock_db.rpc.return_value.execute.return_value = MagicMock(data=None)
+        mock_db = FakeDB()  # stores rows like a real DB (mock, not a live DB)
 
         mock_admin.return_value = mock_db
         mock_sec_admin.return_value = mock_db

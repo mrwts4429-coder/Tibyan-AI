@@ -5,6 +5,8 @@ from typing import Dict, Any, List, Optional
 from fastapi import HTTPException, status
 from app.core.database import get_supabase_admin
 from app.services.arabic_normalizer import ArabicNormalizer
+from app.services.semantic_matcher import semantic_match
+from app.services.ai_feedback_service import ai_feedback_service
 from app.schemas.quiz import (
     VisualQuizStartResponse,
     VerifyAnswerResponse,
@@ -179,7 +181,14 @@ class QuizEngine:
                 detail="العقدة المقنعة غير موجودة في جلسة الاختبار هذه"
             )
 
-        # 2. Anti-Replay: Check if already answered
+                # 2. Anti-Replay: Check if already answered (local store ALWAYS checked first)
+        local_sess = _LOCAL_QUIZ_STORE.get(session_id, {})
+        if masked_node_id in local_sess.get("attempts", {}):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="تمت الإجابة عن هذه العقدة مسبقاً (Duplicate submission rejected)"
+            )
+
         try:
             existing = db.table("quiz_attempts").select("id").eq("session_id", session_id).eq("masked_node_id", masked_node_id).execute()
             if existing.data and len(existing.data) > 0:
@@ -189,18 +198,18 @@ class QuizEngine:
                 )
         except HTTPException:
             raise
-        except Exception:
-            # Check local store
-            local_sess = _LOCAL_QUIZ_STORE.get(session_id, {})
-            if masked_node_id in local_sess.get("attempts", {}):
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="تمت الإجابة عن هذه العقدة مسبقاً (Duplicate submission rejected)"
-                )
+        except Exception as e:
+            logger.warning(f"Anti-replay DB check unavailable, relying on local store: {e}")
 
         # 3. Match answer using Arabic Normalizer
         expected = secret_q.get("secret_expected_answer", "")
         is_correct = ArabicNormalizer.match_fiqh_answer(user_answer, expected)
+        match_method = "NORMALIZED"
+        if not is_correct:
+            accepted, similarity = semantic_match(user_answer, expected)
+            if accepted:
+                is_correct, match_method = True, "SEMANTIC"
+                logger.info(f"Semantic match accepted (similarity={similarity})")
 
         # 4. Insert Attempt
         try:
@@ -212,7 +221,7 @@ class QuizEngine:
                 "is_correct": is_correct
             }).execute()
         except Exception as e:
-            logger.debug(f"Could not insert attempt to DB: {e}")
+                        logger.error(f"Could not insert quiz attempt to DB (session={session_id}): {e}")
 
         # Local attempt tracking
         if session_id in _LOCAL_QUIZ_STORE:
@@ -284,7 +293,8 @@ class QuizEngine:
             mistake_logged=mistake_logged,
             session_completed=session_completed,
             current_score=current_score,
-            total_questions=total_q
+            total_questions=total_q,
+            match_method=match_method
         )
 
     def create_mini_quiz(self, tree_id: str, user_id: str, tree_data: Dict[str, Any]) -> MiniQuizResponse:
@@ -315,10 +325,13 @@ class QuizEngine:
             )
         ]
 
+        option_texts = {q.question_id: {o.option_id: o.text for o in q.options} for q in questions}
+        question_texts = {q.question_id: q.question_text for q in questions}
+
         # Store secrets locally
         _LOCAL_SECRETS_STORE[session_id] = {
-            "q1": {"correct": "opt_a", "explanation": "الشرط ما يلزم من عدمه العدم ولا يلزم من وجوده وجود، فبفواته يبطل العمل.", "book": "الروض المربع", "page": 128},
-            "q2": {"correct": "opt_a", "explanation": "النية والتمييز والقصد ركن أساسي لا يسقط بحال لقوله ﷺ: إنما الأعمال بالنيات.", "book": "الروض المربع", "page": 135}
+            "q1": {"correct": "opt_a", "explanation": "الشرط ما يلزم من عدمه العدم ولا يلزم من وجوده وجود، فبفواته يبطل العمل.", "book": "الروض المربع", "page": 128, "options": option_texts["q1"], "question": question_texts["q1"]},
+            "q2": {"correct": "opt_a", "explanation": "النية والتمييز والقصد ركن أساسي لا يسقط بحال لقوله ﷺ: إنما الأعمال بالنيات.", "book": "الروض المربع", "page": 135, "options": option_texts["q2"], "question": question_texts["q2"]}
         }
         _LOCAL_QUIZ_STORE[session_id] = {
             "user_id": user_id,
@@ -329,6 +342,21 @@ class QuizEngine:
             "total_questions": len(questions),
             "score": 0
         }
+
+        # Best-effort DB session row (mirrors the visual quiz) so ownership checks work with a live DB
+        try:
+            get_supabase_admin().table("quiz_sessions").insert({
+                "id": session_id,
+                "user_id": user_id,
+                "tree_id": tree_id,
+                "quiz_type": "MINI_MCQ",
+                "status": "IN_PROGRESS",
+                "total_questions": len(questions),
+                "score": 0,
+                "expires_at": (datetime.utcnow() + timedelta(hours=2)).isoformat()
+            }).execute()
+        except Exception as e:
+            logger.debug(f"Storing mini quiz session in database failed, memory only: {e}")
 
         return MiniQuizResponse(
             quiz_session_id=session_id,
@@ -343,25 +371,47 @@ class QuizEngine:
         answers: List[Any]
     ) -> SubmitMiniQuizResponse:
         secrets = _LOCAL_SECRETS_STORE.get(session_id, {})
+        local_sess = _LOCAL_QUIZ_STORE.get(session_id)
+        if local_sess is not None and local_sess.get("status") == "COMPLETED":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="تم تسليم هذا الاختبار مسبقاً (Duplicate submission rejected)"
+            )
+
         results: List[QuestionResult] = []
         score = 0
+        seen = set()
 
         for ans in answers:
             q_id = ans.question_id
             selected = ans.selected_option_id
-            q_sec = secrets.get(q_id, {"correct": "opt_a", "explanation": "الإيضاح الفقهي المعتمد في المذهب."})
+            q_sec = secrets.get(q_id)
+            if q_sec is None or q_id in seen:
+                # Unknown or repeated question id is never graded as correct
+                continue
+            seen.add(q_id)
 
             correct_opt = q_sec["correct"]
             is_correct = (selected == correct_opt)
+            explanation, expl_source = q_sec["explanation"], "STATIC"
             if is_correct:
                 score += 1
+            else:
+                opts = q_sec.get("options", {})
+                explanation, expl_source = ai_feedback_service.explain_wrong_option(
+                    question_text=q_sec.get("question", ""),
+                    selected_text=opts.get(selected, ""),
+                    correct_text=opts.get(correct_opt, ""),
+                    grounded_explanation=q_sec["explanation"],
+                )
 
             results.append(QuestionResult(
                 question_id=q_id,
                 is_correct=is_correct,
                 selected_option_id=selected,
                 correct_option_id=correct_opt,
-                explanation=q_sec["explanation"],
+                explanation=explanation,
+                explanation_source=expl_source,
                 reference=SourceAttribution(
                     book_name=q_sec.get("book", "الروض المربع"),
                     volume=1,
@@ -370,7 +420,11 @@ class QuizEngine:
                 )
             ))
 
-        total = len(answers) or 1
+        if local_sess is not None:
+            local_sess["status"] = "COMPLETED"
+            local_sess["score"] = score
+
+        total = len(results) or 1
         percentage = round((score / total) * 100, 1)
 
         return SubmitMiniQuizResponse(

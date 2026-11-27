@@ -3,6 +3,7 @@ import { Header } from './components/common/Header';
 import { DisclaimerBanner } from './components/common/DisclaimerBanner';
 import { Footer } from './components/common/Footer';
 import { AuthModal } from './components/common/AuthModal';
+import { LoginGate } from './components/common/LoginGate';
 
 import { LandingPage } from './pages/LandingPage';
 import { TreeViewPage } from './pages/TreeViewPage';
@@ -16,7 +17,8 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'home' | 'tree' | 'dashboard' | 'admin'>('home');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  const { checkSession } = useAuthStore();
+  const { checkSession, user, initialized } = useAuthStore();
+  const openAuth = () => setIsAuthModalOpen(true);
   const { fetchTree } = useTreeStore();
 
   useEffect(() => {
@@ -45,14 +47,18 @@ export const App: React.FC = () => {
         {activeTab === 'home' && (
           <LandingPage onStartExploring={() => setActiveTab('tree')} />
         )}
-        {activeTab === 'tree' && (
-          <TreeViewPage />
+        {activeTab !== 'home' && !initialized && (
+          <p className="text-center text-xs text-slate-400 py-20">جاري التحقق من الجلسة...</p>
         )}
-        {activeTab === 'dashboard' && (
+        {activeTab !== 'home' && initialized && !user && <LoginGate onLogin={openAuth} />}
+        {initialized && user && activeTab === 'tree' && <TreeViewPage />}
+        {initialized && user && activeTab === 'dashboard' && (
           <DashboardPage onOpenTree={handleOpenTreeFromDashboard} />
         )}
-        {activeTab === 'admin' && (
-          <AdminPage />
+        {initialized && user && activeTab === 'admin' && (
+          user.is_admin
+            ? <AdminPage />
+            : <LoginGate onLogin={openAuth} message="هذه الصفحة للمسؤولين فقط. سجّل بحساب مسؤول." />
         )}
       </main>
 

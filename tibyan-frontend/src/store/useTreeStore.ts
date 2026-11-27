@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiClient } from '../lib/api';
+import { apiClient, getApiErrorMessage } from '../lib/api';
 import { TreeResponse, KnowledgeNodeData, MadhhabType } from '../types/tree';
 
 interface TreeState {
@@ -39,7 +39,7 @@ export const useTreeStore = create<TreeState>((set, get) => ({
       const res = await apiClient.get<TreeResponse>(`/trees/${treeId}`);
       set({ currentTree: res.data, loading: false });
     } catch (err: any) {
-      set({ error: 'تعذر جلب الشجرة الفقهية', loading: false });
+      set({ error: getApiErrorMessage(err, 'تعذر جلب الشجرة الفقهية'), loading: false });
     }
   },
 
@@ -55,7 +55,7 @@ export const useTreeStore = create<TreeState>((set, get) => ({
       set({ currentTree: res.data, loading: false });
       return res.data;
     } catch (err: any) {
-      set({ error: 'فشل في تشجير المسألة الفقهية', loading: false });
+      set({ error: getApiErrorMessage(err, 'فشل في تشجير المسألة الفقهية'), loading: false });
       return null;
     }
   }
