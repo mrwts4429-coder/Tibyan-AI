@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional
 from fastapi import HTTPException, status
+from app.core.config import settings
 from app.core.database import get_supabase_admin
 from app.services.arabic_normalizer import ArabicNormalizer
 from app.services.semantic_matcher import semantic_match
@@ -21,9 +22,27 @@ from app.schemas.tree import KnowledgeNode, KnowledgeEdge
 
 logger = logging.getLogger(__name__)
 
-# Fallback in-memory storage for active quiz sessions when running tests or in offline dev
+# In-memory stores: the only place answer keys live for mini quizzes, and an offline fallback
+# for visual quizzes in development/tests.
 _LOCAL_QUIZ_STORE: Dict[str, Dict[str, Any]] = {}
 _LOCAL_SECRETS_STORE: Dict[str, Dict[str, Any]] = {}
+
+SAVE_FAILED_DETAIL = "تعذّر حفظ إجابتك حالياً، حاول مرة أخرى بعد قليل"
+
+
+def _is_development() -> bool:
+    return str(getattr(settings, "ENVIRONMENT", "production")).lower() == "development"
+
+
+def _persistence_failed(what: str, exc: Exception) -> None:
+    """Outside development a failed save is an error for the student, never a silent in-memory fallback."""
+    logger.error(f"{what} failed: {exc}")
+    if not _is_development():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=SAVE_FAILED_DETAIL
+        )
+
 
 class QuizEngine:
     def create_visual_quiz(
@@ -75,10 +94,10 @@ class QuizEngine:
                     label="[مخفي للاختبار]",
                     category=node_dict.get("category", "مسألة فقهية"),
                     source_status=node_dict.get("source_status", "DEMO_DATA"),
-                    evidence=None, # Explicitly stripped
-                    book_name=None, # Explicitly stripped
+                    evidence=None,  # Explicitly stripped
+                    book_name=None,  # Explicitly stripped
                     volume=None,
-                    page_number=None, # Explicitly stripped
+                    page_number=None,  # Explicitly stripped
                     position=node_dict.get("position"),
                     is_masked=True,
                     masked_node_id=masked_id,
@@ -105,7 +124,7 @@ class QuizEngine:
                 label=edge_dict.get("label")
             ))
 
-        # Store session in database (and memory backup)
+        # Store session in database. Outside development a failure here aborts the quiz start.
         db = get_supabase_admin()
         try:
             db.table("quiz_sessions").insert({
@@ -131,9 +150,9 @@ class QuizEngine:
                     "secret_page_number": data["secret_page_number"]
                 }).execute()
         except Exception as e:
-            logger.debug(f"Storing quiz in database failed, storing locally: {e}")
+            _persistence_failed(f"Storing visual quiz (session={session_id})", e)
 
-        # Local backup for memory persistence in offline test modes
+        # Local backup for memory persistence in offline dev/test modes
         _LOCAL_QUIZ_STORE[session_id] = {
             "user_id": user_id,
             "tree_id": tree_id,
@@ -181,7 +200,7 @@ class QuizEngine:
                 detail="العقدة المقنعة غير موجودة في جلسة الاختبار هذه"
             )
 
-                # 2. Anti-Replay: Check if already answered (local store ALWAYS checked first)
+        # 2. Anti-Replay: Check if already answered (local store ALWAYS checked first)
         local_sess = _LOCAL_QUIZ_STORE.get(session_id, {})
         if masked_node_id in local_sess.get("attempts", {}):
             raise HTTPException(
@@ -199,7 +218,10 @@ class QuizEngine:
         except HTTPException:
             raise
         except Exception as e:
-            logger.warning(f"Anti-replay DB check unavailable, relying on local store: {e}")
+            if _is_development():
+                logger.warning(f"Anti-replay DB check unavailable, relying on local store: {e}")
+            else:
+                _persistence_failed("Anti-replay DB check", e)
 
         # 3. Match answer using Arabic Normalizer
         expected = secret_q.get("secret_expected_answer", "")
@@ -211,7 +233,8 @@ class QuizEngine:
                 is_correct, match_method = True, "SEMANTIC"
                 logger.info(f"Semantic match accepted (similarity={similarity})")
 
-        # 4. Insert Attempt
+        # 4. Insert Attempt. If this fails outside development the student retries:
+        #    nothing has been counted yet, so no local state is touched before this point.
         try:
             db.table("quiz_attempts").insert({
                 "session_id": session_id,
@@ -221,7 +244,7 @@ class QuizEngine:
                 "is_correct": is_correct
             }).execute()
         except Exception as e:
-                        logger.error(f"Could not insert quiz attempt to DB (session={session_id}): {e}")
+            _persistence_failed(f"Inserting quiz attempt (session={session_id})", e)
 
         # Local attempt tracking
         if session_id in _LOCAL_QUIZ_STORE:
@@ -255,8 +278,9 @@ class QuizEngine:
                 }).execute()
                 mistake_logged = True
             except Exception as e:
-                logger.debug(f"Could not log mistake to DB: {e}")
-                mistake_logged = True
+                # Secondary data: do not fail the answer, but never claim it was logged.
+                logger.error(f"Could not log mistake to DB (session={session_id}): {e}")
+                mistake_logged = False
 
         # 6. Check if session completed
         total_q = _LOCAL_QUIZ_STORE.get(session_id, {}).get("total_questions", 1)
@@ -270,14 +294,18 @@ class QuizEngine:
                     "status": "COMPLETED",
                     "score": current_score
                 }).eq("id", session_id).execute()
+            except Exception as e:
+                logger.error(f"Could not mark quiz session completed (session={session_id}): {e}")
 
-                # Update progress
+            try:
+                # NOTE: db.raw is not a supabase-py API, so this likely always fails.
+                # Proper fix: a Postgres function (RPC) that increments the counter.
                 db.table("student_progress").update({
                     "quizzes_taken_count": db.raw("quizzes_taken_count + 1"),
                     "last_active_at": datetime.utcnow().isoformat()
                 }).eq("user_id", user_id).execute()
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning(f"Could not update student progress (user={user_id}): {e}")
 
         return VerifyAnswerResponse(
             is_correct=is_correct,
@@ -328,7 +356,22 @@ class QuizEngine:
         option_texts = {q.question_id: {o.option_id: o.text for o in q.options} for q in questions}
         question_texts = {q.question_id: q.question_text for q in questions}
 
-        # Store secrets locally
+        # DB session row first (ownership checks depend on it). Outside development a failure aborts.
+        try:
+            get_supabase_admin().table("quiz_sessions").insert({
+                "id": session_id,
+                "user_id": user_id,
+                "tree_id": tree_id,
+                "quiz_type": "MINI_MCQ",
+                "status": "IN_PROGRESS",
+                "total_questions": len(questions),
+                "score": 0,
+                "expires_at": (datetime.utcnow() + timedelta(hours=2)).isoformat()
+            }).execute()
+        except Exception as e:
+            _persistence_failed(f"Storing mini quiz session (session={session_id})", e)
+
+        # Answer keys live in memory only
         _LOCAL_SECRETS_STORE[session_id] = {
             "q1": {"correct": "opt_a", "explanation": "الشرط ما يلزم من عدمه العدم ولا يلزم من وجوده وجود، فبفواته يبطل العمل.", "book": "الروض المربع", "page": 128, "options": option_texts["q1"], "question": question_texts["q1"]},
             "q2": {"correct": "opt_a", "explanation": "النية والتمييز والقصد ركن أساسي لا يسقط بحال لقوله ﷺ: إنما الأعمال بالنيات.", "book": "الروض المربع", "page": 135, "options": option_texts["q2"], "question": question_texts["q2"]}
@@ -342,21 +385,6 @@ class QuizEngine:
             "total_questions": len(questions),
             "score": 0
         }
-
-        # Best-effort DB session row (mirrors the visual quiz) so ownership checks work with a live DB
-        try:
-            get_supabase_admin().table("quiz_sessions").insert({
-                "id": session_id,
-                "user_id": user_id,
-                "tree_id": tree_id,
-                "quiz_type": "MINI_MCQ",
-                "status": "IN_PROGRESS",
-                "total_questions": len(questions),
-                "score": 0,
-                "expires_at": (datetime.utcnow() + timedelta(hours=2)).isoformat()
-            }).execute()
-        except Exception as e:
-            logger.debug(f"Storing mini quiz session in database failed, memory only: {e}")
 
         return MiniQuizResponse(
             quiz_session_id=session_id,
@@ -376,6 +404,14 @@ class QuizEngine:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="تم تسليم هذا الاختبار مسبقاً (Duplicate submission rejected)"
+            )
+
+        if not secrets:
+            # Answer keys are memory-only: after a restart the session cannot be graded.
+            # Say so instead of returning a misleading 0 score.
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="انتهت جلسة الاختبار، يرجى بدء اختبار جديد"
             )
 
         results: List[QuestionResult] = []
@@ -420,12 +456,22 @@ class QuizEngine:
                 )
             ))
 
+        total = len(results) or 1
+        percentage = round((score / total) * 100, 1)
+
+        # Persist the result BEFORE marking the session completed locally, so that a failed save
+        # (outside development) lets the student submit again.
+        try:
+            get_supabase_admin().table("quiz_sessions").update({
+                "status": "COMPLETED",
+                "score": score
+            }).eq("id", session_id).execute()
+        except Exception as e:
+            _persistence_failed(f"Saving mini quiz result (session={session_id})", e)
+
         if local_sess is not None:
             local_sess["status"] = "COMPLETED"
             local_sess["score"] = score
-
-        total = len(results) or 1
-        percentage = round((score / total) * 100, 1)
 
         return SubmitMiniQuizResponse(
             score=score,
