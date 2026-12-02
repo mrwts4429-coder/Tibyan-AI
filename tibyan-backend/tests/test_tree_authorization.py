@@ -290,6 +290,50 @@ async def test_db_owner_can_access_own_private_tree():
 
 
 @pytest.mark.asyncio
+async def test_legacy_graph_id_is_replaced_by_persisted_tree_id():
+    """Loading an older tree must return its knowledge_trees row ID for quiz requests."""
+    db_row = _make_db_row(DB_ONLY_PRIVATE_TREE_ID, OWNER_USER_ID, is_public=False)
+    db_row["full_graph_json"]["tree_id"] = "legacy-temporary-tree-id"
+    app.dependency_overrides[get_current_user_id] = lambda: OWNER_USER_ID
+
+    mock_db = _make_mock_db_returning(db_row)
+    with patch("app.core.security.get_supabase_admin", return_value=mock_db), \
+         patch("app.core.database.get_supabase_admin", return_value=mock_db), \
+         patch("app.services.quiz_engine.get_supabase_admin", return_value=mock_db):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as ac:
+            tree_response = await ac.get(f"/api/v1/trees/{DB_ONLY_PRIVATE_TREE_ID}")
+            assert tree_response.status_code == 200
+            assert tree_response.json()["tree_id"] == DB_ONLY_PRIVATE_TREE_ID
+
+            quiz_response = await ac.post(
+                "/api/v1/quiz/visual/start",
+                json={"tree_id": tree_response.json()["tree_id"]},
+            )
+
+    assert quiz_response.status_code == 200
+    assert quiz_response.json()["tree_id"] == DB_ONLY_PRIVATE_TREE_ID
+
+
+@pytest.mark.asyncio
+async def test_saved_tree_list_returns_persisted_tree_id():
+    db_row = _make_db_row(DB_ONLY_PRIVATE_TREE_ID, OWNER_USER_ID, is_public=False)
+    db_row["full_graph_json"]["tree_id"] = "legacy-temporary-tree-id"
+    app.dependency_overrides[get_current_user_id] = lambda: OWNER_USER_ID
+
+    mock_db = MagicMock()
+    mock_res = MagicMock()
+    mock_res.data = [db_row]
+    mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.limit.return_value.execute.return_value = mock_res
+
+    with patch("app.api.v1.trees.get_supabase_admin", return_value=mock_db):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as ac:
+            response = await ac.get("/api/v1/trees/user/saved")
+
+    assert response.status_code == 200
+    assert response.json()[0]["tree_id"] == DB_ONLY_PRIVATE_TREE_ID
+
+
+@pytest.mark.asyncio
 async def test_db_intruder_denied_private_tree():
     """[DB path] Intruder gets 403 from DB row — ownership enforced from row columns."""
     db_row = _make_db_row(DB_ONLY_PRIVATE_TREE_ID, OWNER_USER_ID, is_public=False)

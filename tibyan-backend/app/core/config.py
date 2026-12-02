@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # RAG Configuration
     RAG_SIMILARITY_THRESHOLD: float = 0.72
-    RAG_TOP_K: int = 5
+    RAG_TOP_K: int = 10
     EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIMENSIONS: int = 1536
 

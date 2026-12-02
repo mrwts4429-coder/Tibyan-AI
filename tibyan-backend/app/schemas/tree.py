@@ -1,7 +1,7 @@
 from typing import List, Optional, Literal
 from pydantic import BaseModel, Field
 
-MadhhabType = Literal["hanbali", "shafii", "hanafi", "maliki"]
+MadhhabType = Literal["hanbali", "shafii", "hanafi", "maliki", "general", "usul_fiqh"]
 SourceStatusType = Literal["VERIFIED_CORPUS", "DEMO_DATA", "SOURCE_UNAVAILABLE"]
 NodeType = Literal["topic_root", "condition", "pillar", "ruling", "prohibition", "exception", "masked_quiz_node"]
 
@@ -14,7 +14,9 @@ class KnowledgeNode(BaseModel):
     type: NodeType = "ruling"
     label: str
     category: str = "مبحث فقهي"
+    parent_id: Optional[str] = None
     source_status: SourceStatusType = "DEMO_DATA"
+    source_chunk_id: Optional[str] = None
     evidence: Optional[str] = None
     book_name: Optional[str] = None
     volume: Optional[int] = None

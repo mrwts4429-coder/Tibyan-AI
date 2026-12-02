@@ -2,14 +2,14 @@
 
 from pydantic import BaseModel, Field
 
-MadhhabType = Literal["hanbali", "shafii", "hanafi", "maliki"]
+MadhhabType = Literal["hanbali", "shafii", "hanafi", "maliki", "general", "usul_fiqh"]
 SourceStatusType = Literal["VERIFIED_CORPUS", "DEMO_DATA", "SOURCE_UNAVAILABLE"]
 
 
 class CorpusSearchRequest(BaseModel):
     query: str = Field(..., min_length=2, max_length=300)
     madhhab: Optional[MadhhabType] = "hanbali"
-    top_k: Optional[int] = 5
+    top_k: Optional[int] = 10
     threshold: Optional[float] = None
 
 

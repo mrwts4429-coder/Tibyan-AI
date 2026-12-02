@@ -264,9 +264,14 @@ async def verify_tree_access(tree_id: str, current_user_id: str) -> Dict[str, An
         if isinstance(graph_payload, dict) and graph_payload:
             # Inject top-level auth metadata into the returned payload so callers
             # (e.g., quiz_engine) can reference tree_id, user_id, is_public.
-            return {**graph_payload, "user_id": db_owner_id, "is_public": db_is_public}
+            return {
+                **graph_payload,
+                "tree_id": db_row["id"],
+                "user_id": db_owner_id,
+                "is_public": db_is_public,
+            }
         # full_graph_json absent — return the entire row (also contains graph fields).
-        return db_row
+        return {**db_row, "tree_id": db_row["id"]}
 
     # --- Phase 3: DB unavailable — offline/dev fallback via local cache ---
     # This path is only reached when the database is genuinely unreachable.
@@ -302,4 +307,4 @@ async def verify_tree_access(tree_id: str, current_user_id: str) -> Dict[str, An
             detail="غير مصرح لك بالوصول إلى هذه الشجرة الفقهية الخاصة (Access denied to private tree)"
         )
 
-    return cache_entry
+    return {**cache_entry, "tree_id": tree_id}

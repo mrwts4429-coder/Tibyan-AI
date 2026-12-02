@@ -1,26 +1,24 @@
 import dagre from '@dagrejs/dagre';
-import { Node, Edge } from '@xyflow/react';
+import { Edge, Node, Position } from '@xyflow/react';
+import type { TreeLayoutDirection } from '../../types';
 
-const NODE_WIDTH = 260;
-const NODE_HEIGHT = 120;
+const NODE_WIDTH = 280;
+const NODE_HEIGHT = 160;
 
-/**
- * Computes an authentic Right-to-Left (RL) tree layout using @dagrejs/dagre.
- * In Arabic RTL, the topic root starts on the far right, and branches expand to the left.
- */
 export const getLayoutedElements = (
   nodes: Node[],
   edges: Edge[],
-  direction: 'RL' | 'LR' | 'TB' = 'RL'
+  direction: TreeLayoutDirection = 'TB'
 ) => {
   const dagreGraph = new dagre.graphlib.Graph();
   dagreGraph.setDefaultEdgeLabel(() => ({}));
 
   dagreGraph.setGraph({
     rankdir: direction,
-    nodesep: 50,
-    ranksep: 90,
-    align: 'DL',
+    nodesep: direction === 'TB' ? 88 : 72,
+    ranksep: direction === 'TB' ? 160 : 120,
+    marginx: 40,
+    marginy: 40,
   });
 
   nodes.forEach((node) => {
@@ -46,3 +44,8 @@ export const getLayoutedElements = (
 
   return { nodes: layoutedNodes, edges };
 };
+
+export const getNodeHandlePositions = (direction: TreeLayoutDirection = 'TB') => ({
+  target: direction === 'TB' ? Position.Top : Position.Right,
+  source: direction === 'TB' ? Position.Bottom : Position.Left,
+});

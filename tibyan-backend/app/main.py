@@ -1,9 +1,12 @@
 import logging
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from app.core.config import settings
-from app.api.v1.router import api_v1_router
+from app.api.v1.trees import router as trees_router
+from app.api.v1.quiz import router as quiz_router
+from app.api.v1.dashboard import router as dashboard_router
+from app.api.v1.rag import router as rag_router
+from app.api.v1.admin import router as admin_router
 
 logging.basicConfig(
     level=logging.INFO if not settings.DEBUG else logging.DEBUG,
@@ -32,8 +35,13 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-# Include API v1 Router
-app.include_router(api_v1_router)
+# Directly register the small set of core API routers.
+api_prefix = "/api/v1"
+app.include_router(trees_router, prefix=api_prefix)
+app.include_router(quiz_router, prefix=api_prefix)
+app.include_router(dashboard_router, prefix=api_prefix)
+app.include_router(rag_router, prefix=api_prefix)
+app.include_router(admin_router, prefix=api_prefix)
 
 @app.get("/", tags=["Health"])
 async def root():

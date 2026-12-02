@@ -4,28 +4,32 @@
 
 @layer base {
   body {
-    @apply bg-tibyan-navy text-slate-100 font-cairo;
+    @apply bg-[#FAF8F3] text-[#0F203A] font-cairo;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button,
+  input {
+    font: inherit;
   }
 }
 
-/* Custom Scrollbar for Islamic Aesthetics */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B132B;
+  background: #F3F0E7;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1E3156;
+  background: #D8D1C4;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #10B981;
+  background: #117A54;
 }
 
 /* React Flow custom styling */
@@ -34,5 +38,29 @@
 }
 
 .react-flow__edge-path {
-  stroke-width: 2.5;
+  stroke-width: 2;
+}
+
+.react-flow__controls {
+  overflow: hidden;
+  border: 1px solid #E8E2D6;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(15 32 58 / 10%);
+}
+
+.react-flow__controls-button {
+  background: #FFFFFF;
+  border-bottom-color: #E8E2D6;
+  fill: #0F203A;
+}
+
+.react-flow__controls-button:hover {
+  background: #F3F0E7;
+}
+
+.react-flow__minimap {
+  border: 1px solid #E8E2D6;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgb(15 32 58 / 10%);
 }

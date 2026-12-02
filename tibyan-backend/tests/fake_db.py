@@ -11,11 +11,11 @@ from postgrest.exceptions import APIError
 class _Query:
     def __init__(self, store, name):
         self.store, self.name = store, name
-        self.filters, self._single, self._insert, self._limit = [], False, None, None
+        self.filters, self._single, self._insert, self._update, self._limit = [], False, None, None, None
 
     def select(self, *_a, **_k): return self
     def insert(self, row): self._insert = row; return self
-    def update(self, *_a, **_k): return self
+    def update(self, row): self._update = row; return self
     def upsert(self, *_a, **_k): return self
     def eq(self, k, v): self.filters.append((k, v)); return self
     def order(self, *_a, **_k): return self
@@ -28,6 +28,10 @@ class _Query:
             rows.append(dict(self._insert))
             return SimpleNamespace(data=[self._insert])
         out = [r for r in rows if all(r.get(k) == v for k, v in self.filters)]
+        if self._update is not None:
+            for row in out:
+                row.update(self._update)
+            return SimpleNamespace(data=out)
         if self._limit:
             out = out[: self._limit]
         if self._single:

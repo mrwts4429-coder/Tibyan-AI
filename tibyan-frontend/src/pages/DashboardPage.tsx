@@ -2,20 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { User, Award, BookMarked, Network, Clock, ArrowLeft, Loader2 } from 'lucide-react';
 import { ProgressStats } from '../components/dashboard/ProgressStats';
 import { MistakesList } from '../components/dashboard/MistakesList';
-import { useAuthStore } from '../store/useAuthStore';
-import { useTreeStore } from '../store/useTreeStore';
+import { useAppStore } from '../store/useAppStore';
 import { apiClient, getApiErrorMessage } from '../lib/api';
 import { ErrorBanner } from '../components/common/ErrorBanner';
-import { StudentProgress, StudentMistake } from '../types/auth';
-import { TreeResponse } from '../types/tree';
+import { StudentProgress, StudentMistake, TreeResponse } from '../types';
 
 interface DashboardPageProps {
   onOpenTree: (treeId: string) => void;
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenTree }) => {
-  const { user } = useAuthStore();
-  const { fetchTree } = useTreeStore();
+  const { user } = useAppStore();
+  const { fetchTree } = useAppStore();
   
   const [progress, setProgress] = useState<StudentProgress | null>(null);
   const [mistakes, setMistakes] = useState<StudentMistake[]>([]);
@@ -62,24 +60,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenTree }) => {
       <ErrorBanner message={errorMsg} />
 
       {/* Student Profile Header */}
-      <div className="bg-tibyan-navyCard border border-tibyan-navyBorder rounded-2xl p-6 shadow-xl flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white border border-tibyan-navyBorder rounded-2xl p-6 shadow-lg shadow-tibyan-navy/5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-tibyan-gold to-tibyan-goldDark flex items-center justify-center text-slate-950 font-extrabold text-xl shadow-lg">
+          <div className="w-14 h-14 rounded-2xl bg-tibyan-navy flex items-center justify-center text-tibyan-gold font-extrabold text-xl shadow-lg">
             {user?.display_name.charAt(0) || 'ط'}
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-white">{user?.display_name || 'طالب علم'}</h1>
+              <h1 className="text-xl font-bold text-tibyan-navy">{user?.display_name || 'طالب علم'}</h1>
               <span className="text-[11px] bg-tibyan-emerald/20 text-tibyan-emerald border border-tibyan-emerald/30 px-2 py-0.5 rounded-full font-bold">
                 المذهب الحنبلي
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">{user?.email || 'student@tibyan.ai'}</p>
+            <p className="text-xs text-slate-500 mt-1">{user?.email || 'student@tibyan.ai'}</p>
           </div>
         </div>
 
         <div className="text-left">
-          <span className="text-[11px] text-slate-400 block">حالة الحساب</span>
+          <span className="text-[11px] text-slate-500 block">حالة الحساب</span>
           <span className="text-xs font-bold text-tibyan-emerald">نشط - مسار الفقه الحنبلي</span>
         </div>
       </div>
@@ -96,14 +94,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenTree }) => {
       {/* Saved Trees Library */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
+          <h3 className="text-sm font-bold text-tibyan-navy flex items-center gap-2">
             <Network className="w-4 h-4 text-tibyan-gold" />
             <span>شجراتك الفقهية المحفوظة ({savedTrees.length})</span>
           </h3>
         </div>
 
         {savedTrees.length === 0 ? (
-          <div className="p-8 bg-tibyan-navyCard/40 border border-tibyan-navyBorder rounded-2xl text-center text-xs text-slate-400">
+          <div className="p-8 bg-white border border-tibyan-navyBorder rounded-2xl text-center text-xs text-slate-500 shadow-sm">
             لم تقم بحفظ أي شجرات بعد. ابدأ بتشجير مسألة فقهية جديدة!
           </div>
         ) : (
@@ -111,7 +109,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenTree }) => {
             {savedTrees.map((tree) => (
               <div
                 key={tree.tree_id}
-                className="bg-tibyan-navyCard border border-tibyan-navyBorder rounded-xl p-4 hover:border-tibyan-gold/40 transition-all shadow-lg flex flex-col justify-between"
+                className="bg-white border border-tibyan-navyBorder rounded-xl p-4 hover:border-tibyan-gold/60 transition-all shadow-md shadow-tibyan-navy/5 flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-2">
@@ -122,15 +120,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenTree }) => {
                       {tree.nodes.length} عقدة
                     </span>
                   </div>
-                  <h4 className="text-sm font-bold text-white mb-2 line-clamp-1">{tree.topic}</h4>
-                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                  <h4 className="text-sm font-bold text-tibyan-navy mb-2 line-clamp-1">{tree.topic}</h4>
+                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
                     تشجير منهجي مستند إلى نصوص المتون المعتمدة.
                   </p>
                 </div>
 
                 <button
                   onClick={() => onOpenTree(tree.tree_id)}
-                  className="mt-4 w-full bg-slate-800 hover:bg-tibyan-gold hover:text-slate-950 text-slate-200 text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all"
+                  className="mt-4 w-full bg-tibyan-navy hover:bg-tibyan-emerald text-white text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all"
                 >
                   <span>استعراض الشجرة</span>
                   <ArrowLeft className="w-3.5 h-3.5" />

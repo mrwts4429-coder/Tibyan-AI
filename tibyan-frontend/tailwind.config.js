@@ -8,18 +8,18 @@ export default {
     extend: {
       colors: {
         tibyan: {
-          dark: '#070C18',
-          navy: '#0B132B',
-          navyCard: '#111E38',
-          navyBorder: '#1E3156',
-          emerald: '#10B981',
-          emeraldLight: '#34D399',
-          emeraldDark: '#047857',
-          gold: '#D4AF37',
-          goldLight: '#F3E5AB',
-          goldDark: '#997D21',
-          ruby: '#EF4444',
-          rubyDark: '#991B1B',
+          dark: '#F3F0E7',
+          navy: '#0F203A',
+          navyCard: '#FFFFFF',
+          navyBorder: '#E8E2D6',
+          emerald: '#117A54',
+          emeraldLight: '#38A47D',
+          emeraldDark: '#0B6042',
+          gold: '#D4AF63',
+          goldLight: '#EAD9AA',
+          goldDark: '#A68235',
+          ruby: '#B54745',
+          rubyDark: '#843432',
         }
       },
       fontFamily: {

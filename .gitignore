@@ -27,6 +27,18 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+*.log
+*.log.*
+*.tmp
+*.temp
+*.pid
+*.cache
+tmp/
+temp/
+**/tmp/
+**/temp/
+.cache/
+**/.cache/
 
 # 3. Python Virtual Environments & Packages
 venv/

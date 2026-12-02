@@ -82,6 +82,16 @@ class RAGService:
         self.default_threshold = settings.RAG_SIMILARITY_THRESHOLD
         self.top_k = settings.RAG_TOP_K
 
+    @staticmethod
+    def _tree_search_queries(query: str) -> List[str]:
+        if (
+            "وضوء" in query
+            and any(term in query for term in ("فروض", "فرائض", "واجبات"))
+            and any(term in query for term in ("نواقض", "ناقض"))
+        ):
+            return ["فروض الوضوء", "نواقض الوضوء"]
+        return [query]
+
     def search_corpus(
         self,
         query: str,
@@ -89,15 +99,19 @@ class RAGService:
         top_k: Optional[int] = None,
         threshold: Optional[float] = None
     ) -> CorpusSearchResponse:
-        k = top_k or self.top_k
+        k = max(1, top_k or self.top_k)
         min_sim = threshold if threshold is not None else self.default_threshold
         is_dev = settings.ENVIRONMENT == "development"
-        results: List[CorpusChunkItem] = []
+        search_queries = self._tree_search_queries(query)
+        results_by_query: List[List[CorpusChunkItem]] = []
 
         if query and query.strip():
             # 1. Semantic search in Supabase (VERIFIED_CORPUS only)
             try:
-                results = self._search_database(query, madhhab, k, min_sim)
+                results_by_query = [
+                    self._search_database(search_query, madhhab, k, min_sim)
+                    for search_query in search_queries
+                ]
             except Exception as e:
                 logger.error(f"RAG database search failed: {e}")
                 if not is_dev:
@@ -107,12 +121,30 @@ class RAGService:
                     )
 
             # 2. Demo corpus: development only
-            if not results and is_dev:
+            if not any(results_by_query) and is_dev:
                 logger.warning("DEV ONLY: using the DEMO_DATA fallback corpus.")
-                results = self._search_demo_corpus(query, madhhab, min_sim)
+                results_by_query = [
+                    self._search_demo_corpus(search_query, madhhab, min_sim)
+                    for search_query in search_queries
+                ]
 
-        results.sort(key=lambda x: x.similarity, reverse=True)
-        results = results[:k]
+        if len(results_by_query) > 1:
+            results: List[CorpusChunkItem] = []
+            seen_ids = set()
+            for rank in range(max((len(group) for group in results_by_query), default=0)):
+                for group in results_by_query:
+                    if rank < len(group) and group[rank].id not in seen_ids:
+                        results.append(group[rank])
+                        seen_ids.add(group[rank].id)
+                        if len(results) == k:
+                            break
+                if len(results) == k:
+                    break
+        else:
+            results = results_by_query[0] if results_by_query else []
+            results.sort(key=lambda x: x.similarity, reverse=True)
+            results = results[:k]
+
         has_verified = any(r.source_status == "VERIFIED_CORPUS" for r in results)
 
         return CorpusSearchResponse(

@@ -10,16 +10,15 @@ import { TreeViewPage } from './pages/TreeViewPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { AdminPage } from './pages/AdminPage';
 
-import { useAuthStore } from './store/useAuthStore';
-import { useTreeStore } from './store/useTreeStore';
+import { useAppStore } from './store/useAppStore';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'home' | 'tree' | 'dashboard' | 'admin'>('home');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  const { checkSession, user, initialized } = useAuthStore();
+  const { checkSession, user, initialized } = useAppStore();
   const openAuth = () => setIsAuthModalOpen(true);
-  const { fetchTree } = useTreeStore();
+  const { fetchTree } = useAppStore();
 
   useEffect(() => {
     checkSession();
@@ -31,7 +30,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-tibyan-navy text-slate-100 font-cairo">
+    <div className="min-h-screen flex flex-col bg-[#FAF8F3] text-tibyan-navy font-cairo">
       {/* Top Permanent Religious Disclaimer */}
       <DisclaimerBanner />
 

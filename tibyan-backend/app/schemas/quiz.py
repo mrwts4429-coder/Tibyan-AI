@@ -8,11 +8,16 @@ class QuizStartRequest(BaseModel):
     tree_id: str = Field(..., description="معرف الشجرة الفقهية")
     difficulty: Optional[str] = "standard"
 
+class MaskedNodeMapping(BaseModel):
+    node_id: str
+    masked_node_id: str
+
 class VisualQuizStartResponse(BaseModel):
     quiz_session_id: str
     tree_id: str
     quiz_type: QuizType = "VISUAL_TREE"
     total_questions: int
+    masked_nodes: List[MaskedNodeMapping]
     nodes: List[KnowledgeNode]
     edges: List[KnowledgeEdge]
 

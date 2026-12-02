@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Mail, Lock, User, Loader2, ArrowRight } from 'lucide-react';
-import { useAuthStore } from '../../store/useAuthStore';
+import { useAppStore } from '../../store/useAppStore';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -13,7 +13,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   
-  const { loginWithEmail, signUpWithEmail, loginWithGoogle, loading, error } = useAuthStore();
+  const { loginWithEmail, signUpWithEmail, loginWithGoogle, loading, error } = useAppStore();
 
   if (!isOpen) return null;
 
@@ -29,26 +29,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm font-cairo">
-      <div className="bg-tibyan-navyCard border border-tibyan-navyBorder rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-tibyan-navy/50 backdrop-blur-sm font-cairo">
+      <div className="bg-[#FAF8F3] border border-tibyan-navyBorder rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
         <button
           onClick={onClose}
-          className="absolute top-4 left-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          className="absolute top-4 left-4 p-1.5 rounded-lg text-slate-500 hover:text-tibyan-navy hover:bg-white transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="text-center mb-6">
-          <h2 className="text-xl font-bold text-white">
+          <img src="/logo.png" alt="تبيان AI" className="w-36 h-24 object-contain mx-auto mb-2" />
+          <h2 className="text-xl font-bold text-tibyan-navy">
             {mode === 'login' ? 'تسجيل الدخول إلى تبيان' : 'إنشاء حساب طالب جديد'}
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             {mode === 'login' ? 'تابع مسيرتك التعليمية واستكشف شجرات الفقه' : 'انضم لحفظ شجراتك ومتابعة دفتر الأخطاء التفاعلي'}
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-rose-950/60 border border-tibyan-ruby/40 text-rose-300 text-xs rounded-xl">
+          <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl">
             {error}
           </div>
         )}
@@ -56,7 +57,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">الاسم الكريم</label>
+              <label className="block text-xs font-semibold text-tibyan-navy mb-1.5">الاسم الكريم</label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-500 absolute right-3 top-3" />
                 <input
@@ -65,14 +66,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="محمد أحمد"
-                  className="w-full bg-tibyan-dark/80 border border-slate-700 rounded-xl pr-10 pl-3 py-2 text-xs text-white focus:outline-none focus:border-tibyan-gold"
+                  className="w-full bg-white border border-tibyan-navyBorder rounded-xl pr-10 pl-3 py-2 text-xs text-tibyan-navy focus:outline-none focus:border-tibyan-emerald"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">البريد الإلكتروني</label>
+            <label className="block text-xs font-semibold text-tibyan-navy mb-1.5">البريد الإلكتروني</label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-500 absolute right-3 top-3" />
               <input
@@ -81,13 +82,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@example.com"
-                className="w-full bg-tibyan-dark/80 border border-slate-700 rounded-xl pr-10 pl-3 py-2 text-xs text-white focus:outline-none focus:border-tibyan-gold"
+                className="w-full bg-white border border-tibyan-navyBorder rounded-xl pr-10 pl-3 py-2 text-xs text-tibyan-navy focus:outline-none focus:border-tibyan-emerald"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">كلمة المرور</label>
+            <label className="block text-xs font-semibold text-tibyan-navy mb-1.5">كلمة المرور</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-500 absolute right-3 top-3" />
               <input
@@ -96,7 +97,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full bg-tibyan-dark/80 border border-slate-700 rounded-xl pr-10 pl-3 py-2 text-xs text-white focus:outline-none focus:border-tibyan-gold"
+                className="w-full bg-white border border-tibyan-navyBorder rounded-xl pr-10 pl-3 py-2 text-xs text-tibyan-navy focus:outline-none focus:border-tibyan-emerald"
               />
             </div>
           </div>
@@ -104,7 +105,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-gradient-to-r from-tibyan-gold to-tibyan-goldDark hover:brightness-110 text-slate-950 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition-all"
+            className="w-full bg-tibyan-navy hover:bg-tibyan-emerald text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition-all"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
               <>
@@ -116,30 +117,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         </form>
 
         <div className="relative my-5">
-          <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-800"></div></div>
-          <div className="relative flex justify-center text-[11px]"><span className="bg-tibyan-navyCard px-2 text-slate-500">أو عبر</span></div>
+          <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-tibyan-navyBorder"></div></div>
+          <div className="relative flex justify-center text-[11px]"><span className="bg-[#FAF8F3] px-2 text-slate-500">أو عبر</span></div>
         </div>
 
         <button
           onClick={loginWithGoogle}
           type="button"
-          className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2.5 rounded-xl border border-slate-700 flex items-center justify-center gap-2 transition-colors"
+          className="w-full bg-white hover:bg-[#F3F0E7] text-tibyan-navy text-xs font-bold py-2.5 rounded-xl border border-tibyan-navyBorder flex items-center justify-center gap-2 transition-colors"
         >
           <span>المتابعة بحساب Google</span>
         </button>
 
-        <div className="text-center mt-5 text-xs text-slate-400">
+        <div className="text-center mt-5 text-xs text-slate-500">
           {mode === 'login' ? (
             <p>
               ليس لديك حساب؟{' '}
-              <button onClick={() => setMode('signup')} className="text-tibyan-gold hover:underline font-bold">
+              <button onClick={() => setMode('signup')} className="text-tibyan-emerald hover:underline font-bold">
                 أنشئ حساباً الآن
               </button>
             </p>
           ) : (
             <p>
               لديك حساب بالفعل؟{' '}
-              <button onClick={() => setMode('login')} className="text-tibyan-gold hover:underline font-bold">
+              <button onClick={() => setMode('login')} className="text-tibyan-emerald hover:underline font-bold">
                 سجل الدخول
               </button>
             </p>

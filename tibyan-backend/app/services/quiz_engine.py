@@ -57,7 +57,10 @@ class QuizEngine:
         # Choose maskable nodes (exclude topic_root)
         candidates = [n for n in nodes if n.get("type") != "topic_root"]
         if not candidates:
-            candidates = nodes
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="لا توجد عقدة فرعية قابلة للاختبار في هذه الشجرة"
+            )
 
         # Select 1 or 2 nodes to mask
         target_nodes = candidates[:2] if len(candidates) >= 2 else candidates[:1]
@@ -171,6 +174,13 @@ class QuizEngine:
             quiz_session_id=session_id,
             tree_id=tree_id,
             total_questions=len(masked_map),
+            masked_nodes=[
+                {
+                    "node_id": data["target_node_id"],
+                    "masked_node_id": masked_id,
+                }
+                for masked_id, data in masked_map.items()
+            ],
             nodes=masked_nodes_for_client,
             edges=updated_edges
         )
@@ -299,15 +309,29 @@ class QuizEngine:
             except Exception as e:
                 logger.error(f"Could not mark quiz session completed (session={session_id}): {e}")
 
-            try:
-                # NOTE: db.raw is not a supabase-py API, so this likely always fails.
-                # Proper fix: a Postgres function (RPC) that increments the counter.
-                db.table("student_progress").update({
-                    "quizzes_taken_count": db.raw("quizzes_taken_count + 1"),
-                    "last_active_at": datetime.utcnow().isoformat()
-                }).eq("user_id", user_id).execute()
-            except Exception as e:
-                logger.warning(f"Could not update student progress (user={user_id}): {e}")
+        try:
+            progress_res = (
+                db.table("student_progress")
+                .select("quizzes_taken_count, correct_answers_count, total_answers_count")
+                .eq("user_id", user_id)
+                .single()
+                .execute()
+            )
+            progress = progress_res.data
+            if not isinstance(progress, dict):
+                raise RuntimeError("Student progress row is missing")
+
+            progress_update = {
+                "correct_answers_count": progress.get("correct_answers_count", 0) + int(is_correct),
+                "total_answers_count": progress.get("total_answers_count", 0) + 1,
+                "last_active_at": datetime.utcnow().isoformat(),
+            }
+            if session_completed:
+                progress_update["quizzes_taken_count"] = progress.get("quizzes_taken_count", 0) + 1
+
+            db.table("student_progress").update(progress_update).eq("user_id", user_id).execute()
+        except Exception as e:
+            logger.error(f"Could not update student progress (user={user_id}): {e}")
 
         # No invented source: a book and page are shown only when the node really carries them.
         book = secret_q.get("secret_book_name")
