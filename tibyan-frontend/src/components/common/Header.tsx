@@ -111,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenAuth, activeTab, setActive
             </button>
 
             {isDropdownOpen && (
-              <div className="absolute left-0 mt-2 w-56 bg-white text-tibyan-navy border border-tibyan-navyBorder rounded-xl shadow-2xl py-1 z-50 text-xs">
+              <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] bg-white text-tibyan-navy border border-tibyan-navyBorder rounded-xl shadow-2xl py-1 z-50 text-xs">
                 {(['hanbali', 'shafii', 'hanafi', 'maliki', 'general', 'usul_fiqh'] as MadhhabType[]).map((m) => (
                   <button
                     key={m}
