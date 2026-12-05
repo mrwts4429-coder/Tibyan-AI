@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     SEMANTIC_MATCH_THRESHOLD: float = 0.90
 
     # Security & CORS
+    FRONTEND_URL: str = ""
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
     RATE_LIMIT_PER_MINUTE: int = 60
 

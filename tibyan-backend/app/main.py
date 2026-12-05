@@ -23,16 +23,25 @@ app = FastAPI(
 )
 
 # CORS Middleware
-origins = [o for o in settings.cors_origins_list if o != "*"]  # wildcard is never allowed
-if settings.ENVIRONMENT == "development" and "http://localhost:5173" not in origins:
-    origins.append("http://localhost:5173")  # Vite dev server, development only
+origins = {
+    origin.rstrip("/")
+    for origin in settings.cors_origins_list
+    if origin != "*"
+}
+origins.update({
+    "https://tibyan-ai.vercel.app",
+    "http://localhost:5173",
+})
+if settings.FRONTEND_URL.strip():
+    origins.add(settings.FRONTEND_URL.strip().rstrip("/"))
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=False,  # auth is a Bearer header, not cookies
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_origins=sorted(origins),
+    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # Directly register the small set of core API routers.
