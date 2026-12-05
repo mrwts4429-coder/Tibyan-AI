@@ -130,7 +130,7 @@ python scripts/check_supabase.py
 ## ☁️ النشر السحابي (Production Deployment)
 
 - **الخادم الخلفي (Render):** يتم ربط المستودع واختيار بيئة `Docker` وتعيين المتغيرات من `tibyan-backend/.env.example`.
-- **الواجهة الأمامية (Vercel):** يتم استيراد مجلد `tibyan-frontend` كـ `Vite Preset` وتعيين `VITE_API_BASE_URL` و `VITE_SUPABASE_URL` و `VITE_SUPABASE_ANON_KEY`.
+- **الواجهة الأمامية (Vercel):** يتم استيراد مجلد `tibyan-frontend` كـ `Vite Preset` وتعيين `VITE_API_BASE_URL` إلى أصل الخادم فقط (مثال: `https://tibyan-backend.vercel.app`) مع `VITE_SUPABASE_URL` و `VITE_SUPABASE_ANON_KEY`. يضيف العميل `/api/v1` تلقائياً.
 
 ---
 © تِـبْـيـَان AI — جميع الحقوق محفوظة.
